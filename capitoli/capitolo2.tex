@@ -48,7 +48,7 @@ Ciò che si è appena descritto definisce una singola operazione di convoluzione
 
 Il numero di layer impilati si definisce profondità della rete.
 
-Si può pensare che l’aumento della profondità permetta al modello di apprendere rappresentazioni sempre più complesse e astratte. Nelle architetture tradizionali prive di connessioni dirette (\textit{plain networks}), tuttavia, l’aumento della profondità esaspera il problema del \textit{vanishing gradient}.
+Si può pensare che l’aumento della profondità permetta al modello di apprendere rappresentazioni sempre più complesse e astratte. Nelle architetture tradizionali prive di connessioni dirette (\textit{plain network}), tuttavia, l’aumento della profondità esaspera il problema del \textit{vanishing gradient}.
 
 Durante l’addestramento, la rete apprende aggiornando i propri pesi. Il gradiente della loss viene calcolato con la regola della catena, propagandosi all’indietro attraverso i layer della rete con la \textit{backpropagation}. A ogni layer il gradiente viene moltiplicato per fattori spesso minori di 1. Con molti layer, il gradiente tende a ridursi esponenzialmente, fino a diventare trascurabile. Ciò provoca un aggiornamento dei pesi lento, nullo in casi estremi, causando un arresto dell’apprendimento.
 
@@ -59,12 +59,12 @@ Nelle reti prive di collegamenti diretti, una profondità eccessiva non migliora
 
 \subsection{ResNet}
 
-ResNet (\textit{Residual Network}), proposta da He et al.~\cite{He_2016_CVPR}, introduce il concetto di \textit{residual learning}, basato sull'utilizzo di connessioni residue (\textit{skip connections}), 
+ResNet (\textit{Residual Network}), proposta da He et al.~\cite{He_2016_CVPR}, introduce il concetto di \textit{residual learning}, basato sull'utilizzo di connessioni residue (\textit{skip connection}), 
 con l'obiettivo di facilitare l'ottimizzazione di reti neurali molto profonde.
 
 Un aspetto centrale affrontato in modo sistematico da ResNet riguarda il problema della degradazione delle prestazioni nelle reti profonde. 
 Tale fenomeno non è riconducibile all'overfitting, il quale si manifesterebbe con un errore di training basso e un errore di test alto. Si osserva, invece, un aumento dell'errore anche sul training set.
-Il problema non riguarda quindi la generalizzazione, ma è legato a specifiche difficoltà di ottimizzazione delle \textit{plain networks}\footnote{Reti prive di connessioni residue.}: all'aumentare del numero di layer, 
+Il problema non riguarda quindi la generalizzazione, ma è legato a specifiche difficoltà di ottimizzazione delle \textit{plain network}\footnote{Reti prive di connessioni residue.}: all'aumentare del numero di layer, 
 diventa più difficile per l'algoritmo di ottimizzazione individuare parametri che permettano di approssimare correttamente la mappatura desiderata, 
 anche quando tale mappatura è teoricamente rappresentabile dalla rete.
 
@@ -128,7 +128,7 @@ Per evitare che questa crescita diventi insostenibile, tra un dense block e il s
 
 EfficientNet, proposta da Tan e Le~\cite{tan2020efficientnetrethinkingmodelscaling}, nasce con l'obiettivo di massimizzare l'Accuracy a parità di budget computazionale. 
 A differenza degli approcci tradizionali, che scalano una sola dimensione della rete (ad esempio aumentando la risoluzione dell'input o semplicemente la profondità della rete), 
-gli autori citati osservano che le tre dimensioni di scaling non sono indipendenti: bilanciarle tutte, contemporaneamente, produce risultati migliori rispetto a scalarne una sola.
+gli autori citati osservano che le tre dimensioni di scaling non sono indipendenti: bilanciarle tutte contemporaneamente produce risultati migliori rispetto a scalarne una sola.
 
 Le tre dimensioni in questione sono:
 \begin{itemize}
@@ -143,7 +143,7 @@ EfficientNet scala queste dimensioni tramite il \emph{compound scaling method}: 
 \end{equation}
 dove \(\alpha, \beta, \gamma\) sono costanti trovate tramite grid search su un modello base (\emph{EfficientNet-B0}, ottenuto tramite \emph{NAS}, Neural Architecture Search). 
 Queste costanti stabiliscono come ripartire l'aumento di risorse tra le tre dimensioni; è invece il coefficiente $\phi$, scelto dall'utente, a determinare quante risorse complessive si vogliono impiegare. 
-Ogni incremento unitario di $\phi$ porta a un raddoppio approssimativo dei FLOPs\footnote{\textit{Floating point operations}, il numero di operazioni in virgola mobile richieste per un'inferenza.} complessivi rispetto al modello base, con un fattore di crescita dell'ordine di $2^\phi$.
+Ogni incremento unitario di $\phi$ porta a un raddoppio approssimativo dei FLOP\footnote{\textit{Floating point operations}, il numero di operazioni in virgola mobile richieste per un'inferenza.} complessivi rispetto al modello base, con un fattore di crescita dell'ordine di $2^\phi$.
 
 \clearpage
 \section{Analisi comparativa}

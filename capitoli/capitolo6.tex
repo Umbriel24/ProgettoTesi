@@ -5,7 +5,7 @@ Il presente elaborato ha analizzato l'impatto di due forme di degradazione contr
 I dataset scelti sono Oxford-IIIT Pet e CIFAR-100, mentre le due tipologie di degradazione sono il macro-drop, che riduce uniformemente gli esempi di ciascuna classe, e il micro-drop, che rimuove del tutto alcune classi.
 
 I risultati hanno mostrato con costanza come il macro-drop non produca una degradazione significativa delle prestazioni, 
-mentre il micro-drop comprometta progressivamente il Macro F1-score al crescere della percentuale di classi rimosse, con un impatto relativo simile tra i due dataset ma livelli assoluti più critici su CIFAR-100, 
+mentre il micro-drop comprometta progressivamente il Macro F1-score al crescere della percentuale di classi rimosse, con un impatto relativo simile tra i due dataset ma con livelli assoluti più critici su CIFAR-100, 
 verosimilmente a causa della maggiore complessità intrinseca del task. In entrambi i casi, 
 EfficientNet si è confermata l'architettura con le prestazioni assolute più elevate, mentre ResNet18, addestrata soltanto su Oxford-IIIT Pet, ha mostrato le maggiori criticità sia in termini di prestazioni assolute sia di stabilità tra le run.
 
@@ -38,5 +38,5 @@ la capacità di riconoscere le classi escluse dal training senza ricorrere a un 
 Questo risultato conferma il potenziale del few-shot learning come strumento pratico per scenari in cui il dataset di training è incompleto o soggetto ad aggiornamenti frequenti, una condizione tutt'altro che rara 
 in contesti reali.
 
-Nel complesso, lo studio condotto offre indicazioni utili sia dal punto di vista della scelta architetturale in presenza di dataset potenzialmente incompleti, 
-sia come base metodologica per l'integrazione di tecniche di few-shot learning in pipeline di classificazione già esistenti.
+Nel complesso, lo studio condotto offre indicazioni utili sia sotto il profilo della scelta architetturale in presenza di dataset potenzialmente incompleti, 
+sia sotto quello metodologico, come base per l'integrazione di tecniche di few-shot learning in pipeline di classificazione già esistenti.

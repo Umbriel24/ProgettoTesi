@@ -59,7 +59,7 @@ con $\lambda_{\text{micro}} = 1.0$ e $\lambda_{\text{macro}} = 0.5$: il task \em
 \subsection{Regime di addestramento}
 
 Tutti i backbone sono inizializzati con i pesi pre-addestrati su ImageNet, secondo l'approccio del \emph{transfer learning}~\cite{yosinski2014transferablefeaturesdeepneural}. 
-Come mostrato dagli stessi autori, la specializzazione dei layer più profondi al task originario può limitare la trasferibilità delle feature se queste non vengono adattate al nuovo dominio; 
+Come mostrato dagli stessi autori, la specializzazione dei layer più profondi per il task originario può limitare la trasferibilità delle feature se queste non vengono adattate al nuovo dominio; 
 per questo motivo l'addestramento è condotto in modalità \emph{full fine-tuning}: tutti i parametri del backbone rimangono aggiornabili, 
 insieme a quelli delle due head, anziché congelare il backbone e addestrare solo le head (\emph{feature extraction}).
 
@@ -136,7 +136,7 @@ Ogni riga corrisponde a un'epoca di una specifica run, identificata dal tipo di 
 Il report globale presenta, per ogni combinazione di tipologia di degradazione, percentuale e seed, tre valori aggregati calcolati sul test set completo (37 classi per Oxford-IIIT Pet, 100 per CIFAR-100):
 
 \begin{itemize}
-    \item \textbf{Accuracy}: rapporto tra predizioni corrette e totale delle predizioni, calcolata sul task micro;
+    \item \textbf{Accuracy}: rapporto, calcolato sul task micro, tra predizioni corrette e totale delle predizioni;
     \item \textbf{Macro F1 globale}: media aritmetica dell'F1-score calcolato su tutte le classi del task micro, incluse quelle non presenti nel training della run corrente;
     \item \textbf{Macro F1 note}: media aritmetica dell'F1-score calcolato esclusivamente sulle classi effettivamente presenti nel training della run corrente. 
 	L'insieme delle classi note viene ricostruito a partire dal seed della run, ripetendo la stessa procedura di degradazione applicata in fase di addestramento.
@@ -145,7 +145,7 @@ Il report globale presenta, per ogni combinazione di tipologia di degradazione, 
 La distinzione tra le due varianti di F1 è motivata dall'effetto del \emph{micro-drop} sulle metriche: le classi escluse dal training ricevono soltanto gradienti che abbassano il logit della loro unità di output corrispondente e, 
 in fase di test, ottengono tipicamente F1 pari a zero (nessuna predizione corretta per quella classe). 
 
-Includendo queste classi nel calcolo della Macro F1 globale, la metrica risulta penalizzata dalle classi escluse, 
+Se queste classi sono incluse nel calcolo della Macro F1 globale, la metrica risulta penalizzata dalle classi escluse, 
 indipendentemente dalla reale capacità del modello sulle classi effettivamente apprese.
  
 La \emph{Macro F1 note} isola questo effetto, restituendo una misura della performance del modello limitata a ciò che ha potuto effettivamente imparare.

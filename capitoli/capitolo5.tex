@@ -32,9 +32,9 @@ e la classificazione avviene sul test set completo, il quale comprende entrambe 
 Questo scenario è stato preferito a una valutazione few-shot ristretta alle sole classi non viste poiché si collega direttamente al problema individuato nel Capitolo~\ref{ch:risultati}: 
 verificare se il recupero delle classi mancanti tramite pochi esempi comprometta le prestazioni sulle classi già apprese.
 
-Come estrattore di feature è stato riutilizzato, mantenendone i pesi congelati\footnote{I pesi del modello preso in considerazione non vengono aggiornati. La rete è impiegata per il calcolo degli embedding delle immagini, successivamente utilizzati per costruire i prototipi delle classi.},
-il modello già addestrato nel Capitolo~\ref{ch:risultati} per ciascuna architettura e percentuale di micro-drop, 
-evitando così un nuovo addestramento e mantenendo la coerenza tra i due esperimenti.
+Come estrattore di feature è stato riutilizzato il modello già addestrato nel Capitolo~\ref{ch:risultati} per ciascuna architettura e percentuale di micro-drop, 
+mantenendone i pesi congelati\footnote{I pesi del modello preso in considerazione non vengono aggiornati. La rete è impiegata per il calcolo degli embedding delle immagini, successivamente utilizzati per costruire i prototipi delle classi.}; 
+si evita così un nuovo addestramento e si mantiene la coerenza tra i due esperimenti.
 
 Per il dataset Oxford-IIIT Pet la valutazione è stata ripetuta $30$ volte per ciascuna configurazione, con campionamento casuale del support set a ogni episodio, 
 riportando media e deviazione standard sulle metriche. Per CIFAR-100, a causa di vincoli di tempo e di risorse di calcolo, 
@@ -81,7 +81,7 @@ Come mostrato in Figura~\ref{fig:pet-proto-micro} e in Tabella~\ref{tab:proto-pe
     \end{tabular}
 \end{table}
 
-Confrontando questi risultati con la baseline del Capitolo~\ref{ch:risultati} (senza recupero few-shot), l'introduzione del modello prototipico comporta generalmente un peggioramento moderato delle prestazioni sulle classi note per tutte e quattro le architetture, con perdite comprese tra circa $1$ e $13$ punti percentuali a seconda del modello e della percentuale di drop. Questo suggerisce che l'aggiunta dei prototipi delle classi non viste introduce un certo grado di interferenza nello spazio degli embedding condiviso, più marcata per ResNet50 e minore per EfficientNet.
+Dal confronto di questi risultati con la baseline del Capitolo~\ref{ch:risultati} (senza recupero few-shot) emerge che l'introduzione del modello prototipico comporta generalmente un peggioramento moderato delle prestazioni sulle classi note per tutte e quattro le architetture, con perdite comprese tra circa $1$ e $13$ punti percentuali a seconda del modello e della percentuale di drop. Questo suggerisce che l'aggiunta dei prototipi delle classi non viste introduce un certo grado di interferenza nello spazio degli embedding condiviso, più marcata per ResNet50 e minore per EfficientNet.
 
 \FloatBarrier
 
