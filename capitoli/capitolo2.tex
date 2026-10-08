@@ -63,8 +63,8 @@ ResNet (\textit{Residual Network}), proposta da He et al.~\cite{He_2016_CVPR}, i
 con l'obiettivo di facilitare l'ottimizzazione di reti neurali molto profonde.
 
 Un aspetto centrale affrontato in modo sistematico da ResNet riguarda il problema della degradazione delle prestazioni nelle reti profonde. 
-Tale fenomeno non è riconducibile all'overfitting, il quale si manifesterebbe con un errore di training basso e un errore di test alto. Si osserva, invece, un aumento dell'errore anche sul training set:
-il problema non riguarda la generalizzazione, ma è legato a specifiche difficoltà di ottimizzazione delle \textit{plain networks}\footnote{Reti prive di connessioni residue.}: all'aumentare del numero di layer, 
+Tale fenomeno non è riconducibile all'overfitting, il quale si manifesterebbe con un errore di training basso e un errore di test alto. Si osserva, invece, un aumento dell'errore anche sul training set.
+Il problema non riguarda quindi la generalizzazione, ma è legato a specifiche difficoltà di ottimizzazione delle \textit{plain networks}\footnote{Reti prive di connessioni residue.}: all'aumentare del numero di layer, 
 diventa più difficile per l'algoritmo di ottimizzazione individuare parametri che permettano di approssimare correttamente la mappatura desiderata, 
 anche quando tale mappatura è teoricamente rappresentabile dalla rete.
 

@@ -56,7 +56,7 @@ Come mostrato in Figura~\ref{fig:pet-proto-micro} e in Tabella~\ref{tab:proto-pe
 \begin{table}[!htb]
     \centering
     \small
-    \caption{Accuracy (\%) sulle classi note e sulle classi recuperate tramite few-shot, per le quattro architetture sul dataset Oxford-IIIT Pet. Media $\pm$ deviazione standard su 30 episodi.}
+    \caption{Accuracy (\%) sulle classi note e sulle classi recuperate tramite few-shot, per le quattro architetture sul dataset Oxford-IIIT Pet. Media $\pm$ deviazione standard su 30 episodi. La colonna \emph{Classi escluse} indica le classi rimosse completamente; un'ulteriore classe è rimossa solo in parte.}
     \label{tab:proto-pet}
     \begin{tabular}{llccc}
         \toprule
@@ -85,7 +85,7 @@ Confrontando questi risultati con la baseline del Capitolo~\ref{ch:risultati} (s
 
 \FloatBarrier
 
-I risultati su CIFAR-100 (Tabella~\ref{tab:proto-cifar}), pur limitati a un singolo episodio, mostrano un divario più contenuto tra classi note e classi recuperate rispetto a quanto rilevato su Oxford-IIIT Pet. Sebbene tale confronto debba tenere conto della diversa metrica impiegata nei report (Macro F1-score per CIFAR-100 rispetto all'Accuracy per Oxford-IIIT Pet), una possibile spiegazione è che la minore separazione tra i prototipi su CIFAR-100 ($100$ classi totali contro $37$) renda la distanza mediamente inferiore e quindi lo spazio decisionale più uniforme tra classi note e classi recuperate.
+I risultati su CIFAR-100 (Tabella~\ref{tab:proto-cifar}), pur limitati a un singolo episodio, mostrano un divario più contenuto tra classi note e classi recuperate rispetto a quanto rilevato su Oxford-IIIT Pet. Sebbene tale confronto debba tenere conto della diversa metrica impiegata nei report (Macro F1-score per CIFAR-100 rispetto all'Accuracy per Oxford-IIIT Pet), una possibile spiegazione è che la minore separazione tra i prototipi su CIFAR-100 ($100$ classi totali contro $37$) renda la distanza mediamente inferiore e quindi lo spazio decisionale più uniforme tra classi note e classi recuperate. Ai livelli di drop più elevati, inoltre, l'F1-score sulle classi note risulta in linea con la baseline del Capitolo~\ref{ch:risultati} o leggermente superiore (al $40\%$, $59.60$ contro $57.9$ per EfficientNet e $54.32$ contro $53.9$ per ResNet50), in modo coerente con l'effetto dei falsi positivi descritto nella Sezione~\ref{sec:pet}: i campioni delle classi escluse dispongono ora di un prototipo a cui essere assegnati.
 
 \begin{table}[!htb]
     \centering
@@ -107,4 +107,4 @@ I risultati su CIFAR-100 (Tabella~\ref{tab:proto-cifar}), pur limitati a un sing
     \end{tabular}
 \end{table}
 
-In sintesi, il modello prototipico si conferma una soluzione efficace per recuperare parzialmente la capacità di riconoscere classi escluse dal training, sebbene con prestazioni inferiori rispetto a quelle ottenute sulle classi apprese in modo completo e con un costo moderato sulle prestazioni delle classi note, più evidente su Pet che su CIFAR-100.
+In sintesi, il modello prototipico si conferma una soluzione efficace per recuperare parzialmente la capacità di riconoscere classi escluse dal training, sebbene con prestazioni inferiori rispetto a quelle ottenute sulle classi apprese in modo completo e con un costo moderato sulle prestazioni delle classi note su Pet, sostanzialmente assente su CIFAR-100.

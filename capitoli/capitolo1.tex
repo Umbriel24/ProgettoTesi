@@ -1,6 +1,6 @@
 \chapter{Introduzione e definizione del problema}
 
-\section{Analisi del problema: Classificatori flat vs gerarchici}
+\section{Analisi del problema: classificazione gerarchica a due livelli}
 
 Il presente elaborato indaga la robustezza di classificatori gerarchici a due livelli, ove il primo livello specifica la superclasse di appartenenza e il secondo specifica la sottoclasse.
 
@@ -12,11 +12,11 @@ Queste somiglianze sono sfruttate dai classificatori gerarchici a due livelli. D
 
 Si consideri, a titolo esemplificativo, un dataset con due superclassi, \textit{Piante} e \textit{Animali}, articolate a loro volta in \textit{Arboree} ed \textit{Erbacee} le prime, e in \textit{Mammiferi} e \textit{Pesci} i secondi.
 
-La distinzione tra superclassi risulta un compito relativamente semplice, poiché esse presentano caratteristiche visive marcatamente diverse tra loro, basti immaginare un pino e un cane.
+La distinzione tra superclassi risulta un compito relativamente semplice, poiché esse presentano caratteristiche visive marcatamente diverse tra loro: basti immaginare un pino e un cane.
 
 La classificazione delle sottoclassi, invece, espone la rete a un compito complesso.
 
-È il caso di specie come i \textit{cetacei}: pur condividendo caratteristiche fisiche dei \textit{mammiferi}, il loro adattamento a un ambiente acquatico può indurre il classificatore a confonderli con i \textit{pesci}.
+È il caso di specie come i \textit{cetacei}: pur appartenendo ai \textit{mammiferi}, essi presentano un adattamento all'ambiente acquatico che può indurre il classificatore a confonderli con i \textit{pesci}.
 
 Tale criticità nella classificazione costituisce il punto di partenza per l’analisi sperimentale presentata. 
 
@@ -25,11 +25,11 @@ operando su due configurazioni distinte: riduzione uniforme dei campioni per cla
 
 \section{Obiettivo e impostazione dello studio}
 
-L’obiettivo dello studio è analizzare la robustezza dei modelli in condizioni di disponibilità limitata di informazioni per l’addestramento.
+L’obiettivo dello studio è analizzare la robustezza dei modelli in condizioni di disponibilità limitata di informazioni per l’addestramento. Il modello gerarchico multi-task è impiegato come architettura di indagine della robustezza del backbone, e non è oggetto di un confronto empirico con un classificatore \textit{flat}.
 
 Le due tipologie di drop sono introdotte a diversi livelli di intensità. Per ogni livello, viene valutato il comportamento della rete davanti a uno stesso test set, il quale è fisso per tutti i modelli.
 
-L’analisi non si limita a valutare la capacità del modello di riconoscere categorie presenti nel set di addestramento, ma si estende al caso critico in cui alcune classi sono escluse totalmente dal set di training. In questa condizione, il classificatore non può riconoscere correttamente la classe, dato che tali classi sono escluse dal fine-tuning. È necessario un approccio diverso, che sfrutti il modello non come semplice classificatore, ma come estrattore di feature: a partire da poche immagini di supporto (few-shot) è possibile verificare se le rappresentazioni assimilate dalla rete siano sufficienti a discriminare e quindi a riconoscere categorie escluse dal fine-tuning.
+L’analisi non si limita a valutare la capacità del modello di riconoscere categorie presenti nel set di addestramento, ma si estende al caso critico in cui alcune classi sono escluse totalmente dal set di training. In questa condizione, il classificatore non può riconoscere correttamente tali classi, escluse dal fine-tuning. È necessario un approccio diverso, che sfrutti il modello non come semplice classificatore, ma come estrattore di feature: a partire da poche immagini di supporto (few-shot) è possibile verificare se le rappresentazioni assimilate dalla rete siano sufficienti a discriminare e quindi a riconoscere categorie escluse dal fine-tuning.
 
 La metodologia applicata e la pipeline adottata sono descritte nel dettaglio nei capitoli successivi.
 

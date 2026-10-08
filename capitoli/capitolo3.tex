@@ -5,7 +5,7 @@
 Per realizzare la tesi sono stati utilizzati due dataset:
 
 \begin{itemize}
-	\item \emph{Oxford-IIIT Pet}~\cite{parkhi12a}, composto da immagini di cani e gatti suddivise in 37 classi.
+	\item \emph{Oxford-IIIT Pet}~\cite{parkhi12a} (di seguito Pet), composto da immagini di cani e gatti suddivise in 37 classi.
 	      Il dataset comprende un file di annotazione che associa a ogni immagine una tupla
 	      (\texttt{image\_path}, \texttt{micro\_label}, \texttt{macro\_label}), ove:
 
@@ -106,7 +106,7 @@ Tutte le classi restano quindi rappresentate nel training set, con un numero di 
 
 Il \emph{micro-drop} simula la scomparsa di intere classi durante il training. A ogni percentuale di degradazione, un sottoinsieme di classi (razze per Oxford-IIIT Pet, classi \emph{fine} per CIFAR-100) viene selezionato ed eliminato dal training set, il quale corrisponde al 70\% del dataset totale.
 
-Per Oxford-IIIT Pet, la selezione è ristretta alle sole razze canine (circa 3484 immagini nel training set, contro le 1659 delle razze feline), mentre per CIFAR-100 non è necessaria alcuna restrizione: le classi da eliminare vengono scelte casualmente, tramite seed, tra tutte le 100 classi \textit{fine}. La scelta di filtrare Oxford-IIIT Pet nasce dallo sbilanciamento del dataset tra le due specie (25 razze canine contro 12 feline): una selezione casuale su tutte le 37 razze avrebbe potuto, in alcuni casi sfortunati, colpire in prevalenza o esclusivamente le razze feline, già numericamente sottorappresentate, alterando in modo incontrollato l'equilibrio tra le due categorie di livello superiore (specie).
+Per Oxford-IIIT Pet, la selezione è ristretta alle sole razze canine (circa 3484 immagini nel training set, contro le 1659 delle razze feline), mentre per CIFAR-100 non è necessaria alcuna restrizione: le classi da eliminare vengono scelte casualmente, tramite seed, tra tutte le 100 classi \textit{fine}. La scelta di filtrare Oxford-IIIT Pet nasce dallo sbilanciamento del dataset tra le due specie (25 razze canine contro 12 feline): una selezione casuale su tutte le 37 razze avrebbe potuto, per determinati valori del seed, colpire in prevalenza o esclusivamente le razze feline, già numericamente sottorappresentate, alterando in modo incontrollato l'equilibrio tra le due categorie di livello superiore (specie).
 
 Il numero di classi da eliminare è determinato a partire dalla percentuale di drop richiesta, calcolata sul numero di immagini anziché sul numero di classi. Ad esempio, un drop del 20\% su 3484 immagini corrisponde a circa 696 immagini da rimuovere; poiché ogni razza dispone di circa 140 immagini nel training set, questo equivale a circa 4.97 classi. L'algoritmo elimina le classi in ordine progressivo, secondo il seed fisso, rimuovendo per intero ciascuna classe prima di passare alla successiva: nell'esempio, le prime 4 classi vengono eliminate completamente, mentre la quinta viene svuotata solo parzialmente, fino al raggiungimento del numero target di immagini.
 
