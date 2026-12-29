@@ -1,0 +1,161 @@
+\chapter{Fondamenti teorici sulle architetture}
+
+\section{Reti neurali convoluzionali e principi di funzionamento}
+
+Le reti neurali convoluzionali (CNN, \textit{Convolutional Neural Networks}) sono le architetture standard per l’elaborazione dei segnali visivi. Esse costituiscono un'evoluzione del \textit{Multi-Layer Perceptron} grazie all’utilizzo di tensori multidimensionali $(H \times W \times C)$, ove $H$ indica l'altezza, $W$ la larghezza e $C$ il numero di canali. Tale rappresentazione permette di preservare informazioni come le relazioni spaziali tra pixel vicini durante l’elaborazione, attraverso tre principi fondamentali:
+
+\begin{itemize}
+    \item L’uso dei campi ricettivi locali (\textit{local receptive fields});
+    \item La condivisione dei pesi tra le diverse posizioni spaziali (\textit{weight sharing});
+    \item L’equivarianza alla traslazione (se l’oggetto si sposta, anche la feature map si sposta).
+\end{itemize}
+
+Le reti raccolgono informazioni dall’immagine tramite l’utilizzo di filtri chiamati kernel. Questi analizzano una porzione locale di pixel adiacenti alla volta e producono un output associato a quella specifica posizione spaziale. 
+
+L’output è definito così:
+
+\begin{itemize}
+    \item $X$: tensore di input;
+    \item $K$: tensore dei pesi del kernel;
+    \item $r$: raggio del kernel;
+    \item $C_{\text{in}}$: numero di canali di input;
+    \item $b_{\text{out}}$: bias associato al canale di uscita.
+\end{itemize}
+
+\begin{equation}
+Y(i,j,c_{\text{out}}) =
+b_{\text{out}}
++
+\sum_{c=1}^{C_{\text{in}}}
+\sum_{m=-r}^{r}
+\sum_{n=-r}^{r}
+X(i+m,j+n,c)
+K(m,n,c,c_{\text{out}}).
+\end{equation}
+
+Ovvero, il valore di output $Y$ nella posizione spaziale $(i, j)$ e nel canale di uscita $c_{\text{out}}$ è calcolato come somma pesata dei valori del tensore di input $X$ in un intorno locale in posizione $(i, j)$ di dimensione $(2r+1) \times (2r+1)$. Ad esempio, per $r=1$ si ottiene un kernel di dimensione $3\times3$, mentre per $r=2$ si ottiene un kernel di dimensione $5\times5$.
+
+L'operazione viene eseguita considerando tutti i canali di input. Ogni valore di $X$ viene moltiplicato per il corrispondente peso $K$, appreso durante la fase di addestramento, e i prodotti ottenuti vengono sommati tra loro. Infine, al risultato viene aggiunto il termine di bias $b_{\text{out}}$ associato al canale di uscita.
+
+Questa formulazione spiega i principi elencati precedentemente.
+Il valore in posizione $(i, j)$ dipende solo dalla porzione di input relativa a quella posizione, e non dall’intera immagine come in un’architettura di rete MLP. Questo spiega il principio dei campi ricettivi locali: i pixel vicini sono più correlati tra loro e producono maggiori informazioni se analizzati insieme tramite i kernel.
+
+Il principio della condivisione dei pesi permette l’utilizzo di un insieme di pesi $K$ per calcolare $Y$ in ogni posizione $(i, j)$ del tensore di output. Senza di esso si avrebbe un insieme di pesi indipendenti per ogni posizione, ricadendo nel caso di layer localmente connessi (\textit{locally connected}).
+
+Dal principio della condivisione dei pesi si arriva al principio dell'equivarianza alla traslazione: lo stesso kernel $K$ viene applicato a ogni posizione $(i, j)$ del tensore di input. Un pattern individuato in $(i, j)$ sarà rilevato allo stesso modo anche in $(i + \Delta, j + \Delta)$, qualora l'oggetto che lo produce si spostasse di una quantità $\Delta$ nell’immagine. Un semplice spostamento nell’input produce uno spostamento corrispondente nell’output, senza dover ricalibrare i pesi per riconoscerlo.
+
+Ciò che si è appena descritto definisce una singola operazione di convoluzione. Nella pratica non è sufficiente a estrarre informazioni utili alla classificazione. Una CNN utilizza una sequenza di queste operazioni in quelli che vengono chiamati layer. Ogni layer riceve in input il tensore prodotto dal layer precedente. Il tensore viene elaborato e diventa input di un nuovo layer. I primi layer catturano informazioni semplici, come bordi e texture. I layer più profondi catturano pattern complessi e significativi.
+
+Il numero di layer impilati si definisce profondità della rete.
+
+Si può pensare che l’aumento della profondità permetta al modello di apprendere rappresentazioni sempre più complesse e astratte. Nelle architetture tradizionali prive di connessioni dirette (\textit{plain network}), tuttavia, l’aumento della profondità esaspera il problema del \textit{vanishing gradient}.
+
+Durante l’addestramento, la rete apprende aggiornando i propri pesi. Il gradiente della loss viene calcolato con la regola della catena, propagandosi all’indietro attraverso i layer della rete con la \textit{backpropagation}. A ogni layer il gradiente viene moltiplicato per fattori spesso minori di 1. Con molti layer, il gradiente tende a ridursi esponenzialmente, fino a diventare trascurabile. Ciò provoca un aggiornamento dei pesi lento, nullo in casi estremi, causando un arresto dell’apprendimento.
+
+Nelle reti prive di collegamenti diretti, una profondità eccessiva non migliora le prestazioni, ma le peggiora nettamente. Tale degrado non è causato dall'overfitting, ma da una specifica difficoltà di ottimizzazione. ResNet e DenseNet nascono con strategie diverse per affrontare questo limite; EfficientNet si concentra invece sul ridimensionamento efficiente dell'architettura.
+
+\section{Backbone per l'estrazione di feature}
+\label{chapter:2.2}
+
+\subsection{ResNet}
+
+ResNet (\textit{Residual Network}), proposta da He et al.~\cite{He_2016_CVPR}, introduce il concetto di \textit{residual learning}, basato sull'utilizzo di connessioni residue (\textit{skip connection}), 
+con l'obiettivo di facilitare l'ottimizzazione di reti neurali molto profonde.
+
+Un aspetto centrale affrontato in modo sistematico da ResNet riguarda il problema della degradazione delle prestazioni nelle reti profonde. 
+Tale fenomeno non è riconducibile all'overfitting, il quale si manifesterebbe con un errore di training basso e un errore di test alto. Si osserva, invece, un aumento dell'errore anche sul training set.
+Il problema non riguarda quindi la generalizzazione, ma è legato a specifiche difficoltà di ottimizzazione delle \textit{plain network}\footnote{Reti prive di connessioni residue.}: all'aumentare del numero di layer, 
+diventa più difficile per l'algoritmo di ottimizzazione individuare parametri che permettano di approssimare correttamente la mappatura desiderata, 
+anche quando tale mappatura è teoricamente rappresentabile dalla rete.
+
+Le architetture residuali come ResNet affrontano questo problema a livello architetturale: anziché richiedere che ogni blocco apprenda direttamente l'intera trasformazione $H(x)$, le reti di questo tipo riformulano
+l'obiettivo di ciascun blocco in termini di funzione residua $F(x)$. Questa riformulazione semplifica il compito di ottimizzazione e permette alla rete di sfruttare in maniera efficiente l'aumento di profondità, invece di 
+subire la degradazione delle prestazioni.
+
+Più precisamente, la funzione residua $F(x)$ è definita come differenza tra mappatura desiderata e input del blocco. 
+
+Indicando con:
+
+\begin{itemize}
+    \item $x$: input del blocco residuo;
+    \item $H(x)$: mappatura desiderata, ovvero la trasformazione che il blocco dovrebbe apprendere;
+    \item $F(x)$: funzione residua appresa dai layer del blocco;
+    \item $y$: output del blocco residuo.
+\end{itemize}
+
+si definisce la funzione residua come:
+
+\begin{equation}
+F(x) = H(x) - x,
+\end{equation}
+
+da cui segue:
+
+\begin{equation}
+H(x) = F(x) + x.
+\end{equation}
+
+L'output del blocco può pertanto essere espresso come:
+
+\begin{equation}
+y = F(x) + x.
+\end{equation}
+
+Il termine $x$ viene trasferito direttamente all'uscita mediante una connessione che bypassa uno o più layer del blocco. Tale collegamento prende il nome di \textit{skip connection} e costituisce l'elemento caratterizzante delle architetture ResNet.
+
+La presenza della \textit{skip connection} consente al blocco di apprendere soltanto la trasformazione necessaria rispetto all'input. Nel caso limite in cui la mappatura desiderata sia prossima alla funzione identità, il residuo $F(x)$ tende a essere prossimo a zero. L'output del blocco può quindi essere approssimato come:
+
+\begin{equation}
+y \approx 0 + x = x.
+\end{equation}
+
+In questo modo, il blocco non è costretto ad apprendere una trasformazione completa quando questa non è necessaria, ma può concentrarsi sull'apprendimento delle modifiche da apportare all'input per ottenere la rappresentazione desiderata. Questo meccanismo facilita la propagazione dell'informazione attraverso reti profonde e rende più agevole l'ottimizzazione dei parametri durante l'addestramento.
+
+\subsection{DenseNet}
+
+DenseNet, proposta da Huang et al.~\cite{huang2018denselyconnectedconvolutionalnetworks}, riprende l'idea delle connessioni tra layer introdotta da ResNet, ma la sviluppa in modo più radicale: mentre ResNet collega l'input di ciascun blocco residuale al rispettivo output sommando l'identità dopo aver bypassato due o tre layer intermedi, in DenseNet ogni layer è connesso a \emph{tutti} i layer successivi all'interno dello stesso blocco (denominato \emph{dense block}).
+
+Concretamente, l'input di ogni layer è dato dalla concatenazione delle feature map prodotte da tutti i layer precedenti nel blocco, anziché dalla sola somma usata da ResNet.
+
+A titolo esemplificativo, si consideri un blocco formato da $L$ layer con input iniziale $x_0$. Il primo layer riceve $x_0$ e produce l'output $x_1$. Il secondo layer riceve la concatenazione $[x_0, x_1]$ e produce $x_2$. Il terzo layer riceve $[x_0, x_1, x_2]$, e così via: l'$n$-esimo layer riceve la concatenazione di tutti gli output precedenti $[x_0, x_1, \dots, x_{n-1}]$. Questo schema fa sì che il numero di connessioni cresca quadraticamente con la profondità del blocco (per un blocco di $L$ layer si hanno $L(L+1)/2$ connessioni), favorendo il riutilizzo delle feature e mitigando il problema del vanishing gradient.
+
+Formalmente, l'output dell'$\ell$-esimo layer è dato da $x_\ell = H_\ell([x_0, x_1, \dots, x_{\ell-1}])$, dove $[x_0, x_1, \dots, x_{\ell-1}]$ indica la concatenazione delle feature map prodotte dai layer precedenti e $H_\ell$ è una funzione composta (tipicamente Batch Normalization, ReLU e convoluzione). Ogni layer produce un numero fisso di nuove feature map, detto \emph{growth rate} ($k$), che determina quanto rapidamente cresce il numero di canali all'interno del blocco.
+
+Per evitare che questa crescita diventi insostenibile, tra un dense block e il successivo vengono inseriti dei \emph{transition layer}, che riducono sia la risoluzione (tramite pooling) sia il numero di canali (tramite una convoluzione $1\times1$).
+
+\clearpage
+\subsection{EfficientNet}
+
+EfficientNet, proposta da Tan e Le~\cite{tan2020efficientnetrethinkingmodelscaling}, nasce con l'obiettivo di massimizzare l'Accuracy a parità di budget computazionale. 
+A differenza degli approcci tradizionali, che scalano una sola dimensione della rete (ad esempio aumentando la risoluzione dell'input o semplicemente la profondità della rete), 
+gli autori citati osservano che le tre dimensioni di scaling non sono indipendenti: bilanciarle tutte contemporaneamente produce risultati migliori rispetto a scalarne una sola.
+
+Le tre dimensioni in questione sono:
+\begin{itemize}
+    \item \textbf{Profondità}: numero di layer della rete;
+    \item \textbf{Larghezza}: numero di canali per layer;
+    \item \textbf{Risoluzione}: dimensione dell'immagine in input.
+\end{itemize}
+
+EfficientNet scala queste dimensioni tramite il \emph{compound scaling method}: dato un coefficiente $\phi$ che rappresenta le risorse computazionali disponibili, profondità, larghezza e risoluzione vengono scalate secondo:
+\begin{equation}
+    d = \alpha^\phi, \quad w = \beta^\phi, \quad r = \gamma^\phi, \quad \text{con} \quad \alpha \cdot \beta^2 \cdot \gamma^2 \approx 2,
+\end{equation}
+dove \(\alpha, \beta, \gamma\) sono costanti trovate tramite grid search su un modello base (\emph{EfficientNet-B0}, ottenuto tramite \emph{NAS}, Neural Architecture Search). 
+Queste costanti stabiliscono come ripartire l'aumento di risorse tra le tre dimensioni; è invece il coefficiente $\phi$, scelto dall'utente, a determinare quante risorse complessive si vogliono impiegare. 
+Ogni incremento unitario di $\phi$ porta a un raddoppio approssimativo dei FLOP\footnote{\textit{Floating point operations}, il numero di operazioni in virgola mobile richieste per un'inferenza.} complessivi rispetto al modello base, con un fattore di crescita dell'ordine di $2^\phi$.
+
+\clearpage
+\section{Analisi comparativa}
+
+Le architetture presentate affrontano da diverse prospettive il problema di rendere le reti neurali sempre più profonde ed efficienti:
+
+\begin{itemize}
+    \item \textbf{ResNet}: introduce l'apprendimento residuo tramite le \textit{skip connection}, semplificando il problema di ottimizzazione delle reti profonde e permettendo di sfruttare in maniera efficace l'aumento di profondità della rete;
+    \item \textbf{DenseNet}: sviluppa l'idea di connessioni tra layer, favorendo il riutilizzo delle feature tramite connessioni dense;
+    \item \textbf{EfficientNet}: si concentra sull'ottimizzazione dell'equilibrio tra profondità, larghezza e risoluzione dell'immagine, per massimizzare l'Accuracy con un budget prefissato di potenza di calcolo.
+\end{itemize}
+
+Le prime due architetture agiscono sulla connettività interna della rete, mentre EfficientNet agisce sulla dimensione globale dell'architettura.
+
+Una delle domande a cui questa tesi sperimentale tenta di rispondere è: come reagiscono questi modelli a diverse tipologie di perdita controllata di informazioni nel training set?

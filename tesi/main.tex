@@ -1,0 +1,161 @@
+\documentclass[12pt]{extreport}
+
+\usepackage{polyglossia}
+\setmainlanguage{italian}
+\usepackage{csquotes}
+\usepackage[backend=biber]{biblatex}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{placeins}
+\usepackage{pdfpages}
+\usepackage{caption}
+\captionsetup[table]{position=top,skip=8pt}
+
+\addbibresource{bibliografia/bibliografia.bib}
+
+\renewcommand{\contentsname}{Indice}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabella}
+\renewcommand{\bibname}{Bibliografia}
+
+% -------------------------------------------------
+% FONT: Times New Roman
+% -------------------------------------------------
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+
+% -------------------------------------------------
+% FORMATTAZIONE DEI CAPITOLI E DELLE SEZIONI
+% -------------------------------------------------
+\usepackage{titlesec}
+
+\titleformat{\chapter}[display]
+    {\normalfont\bfseries\centering\fontsize{18pt}{22pt}\selectfont}
+    {Capitolo \thechapter}
+    {0.5em}
+    {}
+
+\titlespacing*{\chapter}
+    {0pt}
+    {0pt}
+    {20pt}
+
+\titleformat{\section}
+    {\normalfont\bfseries\fontsize{14pt}{17pt}\selectfont}
+    {\thesection}
+    {1em}
+    {}
+
+\titleformat{\subsection}
+    {\normalfont\bfseries\fontsize{12pt}{15pt}\selectfont}
+    {\thesubsection}
+    {1em}
+    {}
+    
+% -------------------------------------------------
+% MARGINI
+% -------------------------------------------------
+\usepackage[
+    a4paper,
+    top=3cm,
+    bottom=3cm,
+    left=3cm,
+    right=3cm,
+    headheight=1.5cm,
+    headsep=0cm,
+    footskip=1.5cm
+]{geometry}
+
+% -------------------------------------------------
+% INTERLINEA
+% -------------------------------------------------
+\usepackage{setspace}
+\onehalfspacing
+
+% -------------------------------------------------
+% RIENTRO PARAGRAFI
+% -------------------------------------------------
+\setlength{\parindent}{0cm}
+\setlength{\parskip}{6pt}
+
+% -------------------------------------------------
+% TESTO GIUSTIFICATO
+% -------------------------------------------------
+\usepackage{ragged2e}
+\justifying
+
+% Evita righe oltre il margine senza spezzare nomi e codice
+\setlength{\emergencystretch}{3em}
+
+
+% -------------------------------------------------
+% NUMERAZIONE PAGINE
+% -------------------------------------------------
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% -------------------------------------------------
+% NOTE A PIÈ DI PAGINA
+% -------------------------------------------------
+\usepackage[bottom,hang]{footmisc}
+\setlength{\footnotemargin}{1.2em} % allinea il testo lasciando il numerino a sinistra
+
+% Spazio tra il testo principale e la linea delle note
+\setlength{\skip\footins}{15pt}
+
+% Spazio tra la linea e il testo della nota
+\renewcommand{\footnoterule}{%
+    \kern 3pt
+    \hrule width 0.4\columnwidth
+    \kern 6pt
+}
+
+% -------------------------------------------------
+% NOTE: 10 pt
+% -------------------------------------------------
+\makeatletter
+\renewcommand{\footnotesize}{%
+    \fontsize{10pt}{12pt}\selectfont
+}
+\setlength{\@fptop}{0pt}
+\makeatother
+
+% -------------------------------------------------
+% DOCUMENTO
+% -------------------------------------------------
+\begin{document}
+
+% Frontespizio
+\includepdf[
+    pages=1,
+    pagecommand={\thispagestyle{empty}}
+]{frontespizio}
+
+% Indice
+\tableofcontents
+
+
+% Capitoli
+\include{capitoli/capitolo1}
+\include{capitoli/capitolo2}
+\include{capitoli/capitolo3}
+\include{capitoli/capitolo4}
+\include{capitoli/capitolo5}
+\include{capitoli/capitolo6}
+
+% Bibliografia
+\printbibliography[heading=bibintoc,title={Bibliografia}]
+
+
+
+\end{document}
