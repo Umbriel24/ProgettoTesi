@@ -57,7 +57,7 @@ def compute_metrics(
 ) -> Metrics:
     # Le etichette esplicite tengono nel conto anche le classi mai predette (F1 = 0).
     precision, recall, f1, support = precision_recall_fscore_support(
-        targets, predictions, labels=range(num_classes), zero_division=0.0
+        targets, predictions, labels=range(num_classes), average=None, zero_division=0.0
     )
     unseen = np.isin(np.arange(num_classes), list(dropped))
     correct, from_unseen = targets == predictions, unseen[targets]
