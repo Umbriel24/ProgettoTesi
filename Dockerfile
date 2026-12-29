@@ -1,4 +1,4 @@
-FROM python:3.13-slim AS base
+FROM docker.io/library/python:3.13-slim AS base
 
 # Di default PyTorch per CPU. Per una GPU NVIDIA si usa compose.gpu.yaml.
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
