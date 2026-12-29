@@ -1,3 +1,0 @@
-Dalla root del progetto: 'latexmk-ram' copia in ram e compila li il pdf
-
-per aprirlo, ' xdg-open /tmp/latex-workshop/main.pdf'
