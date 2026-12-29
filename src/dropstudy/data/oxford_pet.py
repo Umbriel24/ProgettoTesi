@@ -1,46 +1,33 @@
-from config import ANNOTATIONS_PATH, IMAGES_PATH, BASE_DIR
+"""Oxford-IIIT Pet: 37 razze (fine) di gatti e cani (coarse)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from torchvision.datasets import OxfordIIITPet
+
+from dropstudy.data.samples import Sample
+
+ROOT = "oxford-iiit-pet"
 
 
-def parse_annotation_file() -> list:
-    parsed_data = []
-
-    ANNOTATIONS_PATH
-
-    with open(ANNOTATIONS_PATH, mode='r') as list_file:
-        for line in list_file:
-            # Prende la riga, la pulisce e la splitta
-            new_line = clean_and_split_line(line)
-            if new_line is None:
-                continue
-
-            # 0 è il nome dell'immagine,
-            # 1 la micro-categoria (id della classe )
-            # 2 la macro-categoria (1 gatto, 2 cane)
-            image_name = f"{new_line[0]}.jpg"
-            micro_category = new_line[1]
-            macro_category = new_line[2]
-
-            tupla_micro_macro = (
-                (IMAGES_PATH / image_name),
-                micro_category,
-                macro_category
-            )
-
-            parsed_data.append(tupla_micro_macro)
-
-    return parsed_data
+def download(data_dir: Path) -> None:
+    OxfordIIITPet(str(data_dir), download=True)
 
 
+def load(data_dir: Path) -> tuple[list[Sample], list[str]]:
+    """Legge `annotations/list.txt`, le cui righe sono: nome, razza, specie, id nella specie."""
+    annotations = data_dir / ROOT / "annotations" / "list.txt"
+    images = data_dir / ROOT / "images"
 
-
-
-# Pulisce le stringhe. Returna la stringa splittata o none
-def clean_and_split_line(line: str) -> list[str] | None:
-    line = line.strip()
-
-    if line.startswith('#') or not line:
-        return None
-
-    # Splitta la stringa e la returna
-    line_splitted = line.split()
-    return line_splitted
+    samples: list[Sample] = []
+    names: dict[int, str] = {}
+    for line in annotations.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        image_name, breed, species, *_ = line.split()
+        # Le annotazioni contano da 1; specie: 1 = gatto, 2 = cane.
+        fine, coarse = int(breed) - 1, int(species) - 1
+        samples.append(Sample(images / f"{image_name}.jpg", fine, coarse))
+        names[fine] = image_name.rsplit("_", 1)[0]
+    return samples, [names[index] for index in sorted(names)]

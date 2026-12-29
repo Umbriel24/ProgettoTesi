@@ -1,238 +1,114 @@
-"""
-Unit test per DatasetLibrary.dataset_dropper.DatasetDropper.
+"""Macro-drop e micro-drop, su campioni sintetici."""
 
-Verifica il comportamento di:
-  - drop_macro  : drop STRATIFICATO (rimuove una % da OGNI razza del macro target)
-  - drop_micro  : drop NON stratificato (rimuove INTERE razze fino a un budget)
-  - remove_micro_classes : helper che replica il drop di razze su val/test (Opzione 1)
+from collections import Counter
 
-I test lavorano su liste sintetiche (path, micro_label, macro_label) e NON
-richiedono torchvision né il dataset: il modulo `config` viene sostituito da
-uno stub prima dell'import, così `python -m unittest` gira ovunque.
+import pytest
 
-Esecuzione:
-    cd src && python -m unittest tests.test_dataset_dropper -v
-"""
+from dropstudy.data.degradation import macro_drop, micro_drop
+from dropstudy.data.samples import Sample
 
-import os
-import sys
-import types
-import unittest
-
-# --- Rende importabili sia `config` che `DatasetLibrary` dalla cartella src ---
-SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
-
-# --- Stub di `config`: dataset_dropper fa `import config` e usa config.SEED ---
-if "config" not in sys.modules:
-    _stub = types.ModuleType("config")
-    _stub.SEED = 777
-    sys.modules["config"] = _stub
-
-from DatasetLibrary.dataset_dropper import DatasetDropper  # noqa: E402
-
-# Macroclasse target del progetto: '2' = cani. Tutto il resto = altri (gatti).
-DOG = "2"
-CAT = "1"
+CAT, DOG = 0, 1
 
 
-def make_samples(macro, breed, n, start=0):
-    """Crea n tuple (path, micro_label, macro_label) per una data razza."""
-    return [(f"{macro}_{breed}_{i}.jpg", breed, macro) for i in range(start, start + n)]
+def make_samples(sizes, coarse=DOG):
+    return [
+        Sample(f"{coarse}_{fine}_{i}", fine, coarse)
+        for fine, size in sizes.items()
+        for i in range(size)
+    ]
 
 
-def dogs(data):
-    return [x for x in data if str(x[2]) == DOG]
+def counts(samples):
+    return Counter(s.fine for s in samples)
 
 
-def cats(data):
-    return [x for x in data if str(x[2]) == CAT]
+def names(samples):
+    return [s.image for s in samples]
 
 
-def breed_counts(data):
-    from collections import Counter
-    return Counter(x[1] for x in data)
+@pytest.fixture
+def samples():
+    # Cani: 10 + 20 + 30 + 40 = 100 immagini; gatti: 15.
+    return make_samples({1: 10, 2: 20, 3: 30, 4: 40}) + make_samples({0: 15}, coarse=CAT)
 
 
-class TestDropMacro(unittest.TestCase):
-    """drop_macro: riduzione proporzionale su ogni razza del macro target."""
+@pytest.mark.parametrize("drop", [macro_drop, micro_drop])
+class TestCommonBehaviour:
+    def test_zero_keeps_everything(self, drop, samples):
+        result = drop(samples, 0.0, seed=777)
+        assert result.kept == samples
+        assert not result.removed and not result.dropped_classes
 
-    def setUp(self):
-        # 2 razze di cani da 10 campioni + 1 razza di gatti da 10.
-        self.data = (
-            make_samples(DOG, "beagle", 10)
-            + make_samples(DOG, "boxer", 10)
-            + make_samples(CAT, "tabby", 10)
-        )
+    def test_kept_and_removed_partition_the_input(self, drop, samples):
+        result = drop(samples, 0.4, seed=777)
+        assert len(result.removed) == round(len(samples) * 0.4)
+        assert set(result.kept) | set(result.removed) == set(samples)
+        assert not set(result.kept) & set(result.removed)
 
-    def test_drop_zero_keeps_everything(self):
-        kept = DatasetDropper(self.data, seed=777).drop_macro(DOG, 0.0)
-        self.assertEqual(len(kept), len(self.data))
-        self.assertEqual(len(dogs(kept)), 20)
+    def test_same_seed_same_result(self, drop, samples):
+        first, second = (drop(samples, 0.4, seed=777) for _ in range(2))
+        assert names(first.kept) == names(second.kept)
+        assert names(first.kept) != names(drop(samples, 0.4, seed=42).kept)
 
-    def test_drop_all_removes_only_target_macro(self):
-        kept = DatasetDropper(self.data, seed=777).drop_macro(DOG, 1.0)
-        self.assertEqual(len(dogs(kept)), 0)
-        self.assertEqual(len(cats(kept)), 10)  # i gatti restano intatti
-
-    def test_stratified_removal_per_breed(self):
-        # 50% -> round(10*0.5)=5 rimossi da OGNI razza -> 5 tenuti per razza.
-        kept = DatasetDropper(self.data, seed=777).drop_macro(DOG, 0.5)
-        counts = breed_counts(dogs(kept))
-        self.assertEqual(counts["beagle"], 5)
-        self.assertEqual(counts["boxer"], 5)
-        self.assertEqual(len(cats(kept)), 10)
-
-    def test_cats_never_touched(self):
-        kept = DatasetDropper(self.data, seed=777).drop_macro(DOG, 0.3)
-        self.assertEqual(sorted(cats(kept)), sorted(cats(self.data)))
-
-    def test_deterministic_with_same_seed(self):
-        a = DatasetDropper(self.data, seed=777).drop_macro(DOG, 0.5)
-        b = DatasetDropper(self.data, seed=777).drop_macro(DOG, 0.5)
-        self.assertEqual(sorted(a), sorted(b))
-
-    def test_invalid_percentage_raises(self):
-        with self.assertRaises(ValueError):
-            DatasetDropper(self.data, seed=777).drop_macro(DOG, 1.5)
-        with self.assertRaises(ValueError):
-            DatasetDropper(self.data, seed=777).drop_macro(DOG, -0.1)
+    @pytest.mark.parametrize("fraction", [-0.1, 1.5])
+    def test_invalid_fraction(self, drop, samples, fraction):
+        with pytest.raises(ValueError):
+            drop(samples, fraction, seed=777)
 
 
-class TestDropMicro(unittest.TestCase):
-    """drop_micro: rimuove INTERE razze fino a esaurire il budget di campioni."""
+class TestMacroDrop:
+    def test_every_class_loses_the_same_share(self, samples):
+        result = macro_drop(samples, 0.2, seed=777)
+        assert counts(result.removed) == {0: 3, 1: 2, 2: 4, 3: 6, 4: 8}
 
-    def setUp(self):
-        # Cani: 4 razze di dimensioni diverse (10+20+30+40 = 100) + 15 gatti.
-        self.data = (
-            make_samples(DOG, "A", 10)
-            + make_samples(DOG, "B", 20)
-            + make_samples(DOG, "C", 30)
-            + make_samples(DOG, "D", 40)
-            + make_samples(CAT, "X", 15)
-        )
-        self.total_dogs = 100
+    def test_remainders_reach_the_exact_total(self):
+        # 10 classi da 7: il 25% è 1.75 a testa, 17.5 -> 18 in tutto.
+        result = macro_drop(make_samples(dict.fromkeys(range(10), 7)), 0.25, seed=777)
+        assert len(result.removed) == 18
+        assert set(counts(result.removed).values()) == {1, 2}
 
-    def test_drop_zero_keeps_everything(self):
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 0.0)
-        self.assertEqual(len(kept), len(self.data))
-        self.assertEqual(d.dropped_micro_ids, set())
-
-    def test_drop_all_removes_every_breed(self):
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 1.0)
-        self.assertEqual(len(dogs(kept)), 0)
-        self.assertEqual(len(cats(kept)), 15)
-        self.assertEqual(d.dropped_micro_ids, {"A", "B", "C", "D"})
-
-    def test_budget_exactly_respected(self):
-        # 30% di 100 = 30 campioni da rimuovere -> 70 cani tenuti.
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 0.30)
-        self.assertEqual(len(dogs(kept)), 70)
-
-    def test_dropped_breeds_are_removed_whole(self):
-        # Le razze in dropped_micro_ids devono sparire COMPLETAMENTE dal risultato.
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 0.30)
-        remaining = breed_counts(dogs(kept))
-        for breed in d.dropped_micro_ids:
-            self.assertNotIn(breed, remaining, f"razza {breed} dovrebbe essere assente")
-
-    def test_at_most_one_partial_breed(self):
-        # Strategia B: solo una razza "di confine" può essere tagliata parzialmente;
-        # tutte le altre razze rimaste devono avere la loro dimensione ORIGINALE.
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 0.30)
-        original = {"A": 10, "B": 20, "C": 30, "D": 40}
-        remaining = breed_counts(dogs(kept))
-        partial = [b for b, c in remaining.items() if c != original[b]]
-        self.assertLessEqual(len(partial), 1)
-        # La razza parziale NON deve comparire tra quelle "eliminate del tutto".
-        for b in partial:
-            self.assertNotIn(b, d.dropped_micro_ids)
-
-    def test_cats_never_touched(self):
-        d = DatasetDropper(self.data, seed=777)
-        kept = d.drop_micro(DOG, 0.5)
-        self.assertEqual(sorted(cats(kept)), sorted(cats(self.data)))
-
-    def test_deterministic_with_same_seed(self):
-        a = DatasetDropper(self.data, seed=777)
-        ra = a.drop_micro(DOG, 0.4)
-        b = DatasetDropper(self.data, seed=777)
-        rb = b.drop_micro(DOG, 0.4)
-        self.assertEqual(sorted(ra), sorted(rb))
-        self.assertEqual(a.dropped_micro_ids, b.dropped_micro_ids)
-
-    def test_dropped_ids_reset_between_calls(self):
-        # Rieseguire il drop non deve accumulare le razze del run precedente.
-        d = DatasetDropper(self.data, seed=777)
-        d.drop_micro(DOG, 1.0)
-        self.assertEqual(d.dropped_micro_ids, {"A", "B", "C", "D"})
-        d.drop_micro(DOG, 0.0)
-        self.assertEqual(d.dropped_micro_ids, set())
-
-    def test_invalid_percentage_raises(self):
-        with self.assertRaises(ValueError):
-            DatasetDropper(self.data, seed=777).drop_micro(DOG, 2.0)
-        with self.assertRaises(ValueError):
-            DatasetDropper(self.data, seed=777).drop_micro(DOG, -0.5)
+    def test_no_class_disappears(self, samples):
+        result = macro_drop(samples, 0.4, seed=777)
+        assert counts(result.kept).keys() == counts(samples).keys()
+        assert result.dropped_classes == frozenset()
 
 
-class TestRemoveMicroClasses(unittest.TestCase):
-    """remove_micro_classes: applica a val/test lo stesso drop di razze (Opzione 1)."""
+class TestMicroDrop:
+    def test_restricted_to_one_coarse_class(self, samples):
+        result = micro_drop(samples, 0.3, seed=777, coarse=DOG)
+        assert len(result.removed) == 30  # il 30% dei soli cani
+        assert all(s.coarse == DOG for s in result.removed)
 
-    def setUp(self):
-        self.data = (
-            make_samples(DOG, "beagle", 5)
-            + make_samples(DOG, "boxer", 5)
-            + make_samples(CAT, "tabby", 5)
-        )
+    def test_at_most_one_class_is_partially_removed(self, samples):
+        result = micro_drop(samples, 0.35, seed=777, coarse=DOG)
+        original, kept = counts(samples), counts(result.kept)
+        partial = {c for c in kept if kept[c] != original[c]}
+        assert len(partial) <= 1
+        assert not partial & result.dropped_classes
+        assert result.dropped_classes == original.keys() - kept.keys()
 
-    def test_removes_only_listed_breeds(self):
-        out = DatasetDropper.remove_micro_classes(self.data, {"beagle"}, DOG)
-        counts = breed_counts(out)
-        self.assertNotIn("beagle", counts)
-        self.assertEqual(counts["boxer"], 5)
-        self.assertEqual(counts["tabby"], 5)
+    def test_balanced_dataset_loses_whole_classes(self):
+        samples = make_samples(dict.fromkeys(range(100), 140))
+        result = micro_drop(samples, 0.2, seed=42)
+        assert len(result.dropped_classes) == 20
+        assert set(counts(result.kept).values()) == {140}
 
-    def test_only_within_target_macro(self):
-        # Se una razza con lo stesso id esiste in un altro macro, NON va toccata.
-        data = self.data + make_samples(CAT, "beagle", 3)  # id "beagle" ma è gatto
-        out = DatasetDropper.remove_micro_classes(data, {"beagle"}, DOG)
-        cat_beagles = [x for x in out if x[1] == "beagle" and str(x[2]) == CAT]
-        dog_beagles = [x for x in out if x[1] == "beagle" and str(x[2]) == DOG]
-        self.assertEqual(len(cat_beagles), 3)  # gatto "beagle" preservato
-        self.assertEqual(len(dog_beagles), 0)  # cane beagle rimosso
+    def test_breeds_cited_in_the_thesis(self):
+        """Sezione 3.4: micro-drop al 20% su Oxford-IIIT Pet con seed 777."""
+        # Le 25 razze canine (id originali) e i 3484 cani del training set.
+        cats = {1, 6, 7, 8, 10, 12, 21, 24, 27, 28, 33, 34}
+        sizes = {breed - 1: 140 for breed in range(1, 38) if breed not in cats}
+        sizes[35 - 1] -= 10
+        sizes[13 - 1] -= 6
+        assert sum(sizes.values()) == 3484
 
-    def test_empty_ids_returns_copy_unchanged(self):
-        out = DatasetDropper.remove_micro_classes(self.data, set(), DOG)
-        self.assertEqual(sorted(out), sorted(self.data))
-        self.assertIsNot(out, self.data)  # è una copia, non lo stesso oggetto
+        result = micro_drop(make_samples(sizes), 0.2, seed=777, coarse=DOG, first_class_id=1)
 
-    def test_matches_drop_micro_selection(self):
-        # Integrazione: le razze eliminate dal training spariscono anche da "val".
-        train = (
-            make_samples(DOG, "A", 10)
-            + make_samples(DOG, "B", 20)
-            + make_samples(DOG, "C", 30)
-            + make_samples(CAT, "X", 10)
-        )
-        val = (
-            make_samples(DOG, "A", 3)
-            + make_samples(DOG, "B", 3)
-            + make_samples(DOG, "C", 3)
-            + make_samples(CAT, "X", 3)
-        )
-        d = DatasetDropper(train, seed=777)
-        d.drop_micro(DOG, 1.0)  # rimuove tutte le razze di cani
-        val_out = DatasetDropper.remove_micro_classes(val, d.dropped_micro_ids, DOG)
-        self.assertEqual(len(dogs(val_out)), 0)
-        self.assertEqual(len(cats(val_out)), 3)
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+        boxer, english_setter, german_shorthaired, yorkshire_terrier = 9, 14, 15, 37
+        assert {fine + 1 for fine in result.dropped_classes} == {
+            boxer,
+            english_setter,
+            german_shorthaired,
+            yorkshire_terrier,
+        }
+        assert len(result.removed) == 697

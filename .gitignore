@@ -1,13 +1,16 @@
+# Ambiente Python
 .venv/
-env/
 venv/
-ENV/
 __pycache__/
-*.pyc
-images/
-annotations/
-*.tar.gz
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Dataset e risultati generati
+/data/
+/outputs/
+
 .DS_Store
-*.csv
-*.pth
-persistance/

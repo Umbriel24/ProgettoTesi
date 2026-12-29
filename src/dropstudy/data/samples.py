@@ -1,55 +1,87 @@
-from PIL import Image
-from sympy.codegen.ast import none
-from torch.utils.data import Dataset
+"""Rappresentazione comune dei campioni e dataset PyTorch."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
 import torch
+from PIL import Image
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
 
-# Classe che eredita torch.utils.data.Dataset. E' un'interfaccia tra OS e modulo di training di pytorch
-# Effettua:
-# 1. Lazy loading dell'immagini in RAM
-# 2. Estrazione micro e macro classe sottoforma di tensori
-# 3. Pre-processing per il ridimensionamento a 224x224
-#
-#
-# 1. __init_ riceve le tuple splittate contenente il path delle immagini
-# 2. __len__ fornisce la grandezza (dimensione) del dataset, ovvero quanti elementi ci sono
-# 3. __getitem__(indice) dato un indice, recupera l'oggetto dal disco. Lo apre con PIL, viene convertito in RGB, applica le trasformazioni e restituisce un
-# dizionario per la gpu
-class PetDataset(Dataset):
-    def __init__(self, data_list, transform=None, micro_mapping=None, macro_mapping=None):
-        self.data_list = data_list
+IMAGE_SIZE = (224, 224)
+_NORMALIZE = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+
+TRAIN_TRANSFORM = transforms.Compose(
+    [
+        transforms.Resize(IMAGE_SIZE),
+        transforms.RandomHorizontalFlip(p=0.5),
+        transforms.ToTensor(),
+        _NORMALIZE,
+    ]
+)
+
+# Nessuna trasformazione casuale: validazione, test e prototipi sono deterministici.
+EVAL_TRANSFORM = transforms.Compose(
+    [transforms.Resize(IMAGE_SIZE), transforms.ToTensor(), _NORMALIZE]
+)
+
+
+@dataclass(frozen=True, eq=False)
+class Sample:
+    """Un'immagine con le sue etichette, numerate da 0.
+
+    `image` è un percorso (Pet) oppure i pixel già in memoria (CIFAR-100).
+    """
+
+    image: Path | np.ndarray
+    fine: int
+    coarse: int
+
+
+class ImageDataset(Dataset):
+    def __init__(self, samples: Sequence[Sample], transform=None) -> None:
+        self.samples = samples
         self.transform = transform
-        self.micro_mapping = micro_mapping
-        self.macro_mapping = macro_mapping
 
-    def __len__(self):
-        return len(self.data_list)
+    def __len__(self) -> int:
+        return len(self.samples)
 
-    def __getitem__(self, index):
-        image_final_path, micro_label, macro_label = self.data_list[index]
-
-        try:
-            image = Image.open(image_final_path).convert("RGB")
-        except Exception as e:
-            raise FileNotFoundError(f"File non trovato al path {image_final_path}. Errore {e}")
-
+    def __getitem__(self, index: int):
+        sample = self.samples[index]
+        if isinstance(sample.image, np.ndarray):
+            image = Image.fromarray(sample.image)
+        else:
+            with Image.open(sample.image) as file:
+                image = file.convert("RGB")
         if self.transform is not None:
             image = self.transform(image)
+        return image, sample.fine, sample.coarse
 
-        # Rimappatura micro classe
-        if self.micro_mapping is not None:
-            mapped_micro = self.micro_mapping[str(micro_label)]
-        else:
-            mapped_micro = int(micro_label) - 1
 
-        # Rimappatura macro classe
-        if self.macro_mapping is not None:
-            mapped_macro = self.macro_mapping[str(macro_label)]
-        else:
-            mapped_macro = int(macro_label) - 1
+def group_by_class(samples: Iterable[Sample]) -> dict[int, list[Sample]]:
+    groups: dict[int, list[Sample]] = defaultdict(list)
+    for sample in samples:
+        groups[sample.fine].append(sample)
+    return dict(groups)
 
-        # NESSUNA SOTTRAZIONE AGGIUNTIVA QUI!
-        return {
-            "image": image,
-            "micro_label": torch.tensor(int(mapped_micro), dtype=torch.long),
-            "macro_label": torch.tensor(int(mapped_macro), dtype=torch.long)
-        }
+
+def make_loader(
+    samples: Sequence[Sample],
+    batch_size: int,
+    *,
+    training: bool = False,
+    seed: int = 0,
+    num_workers: int = 0,
+) -> DataLoader:
+    return DataLoader(
+        ImageDataset(samples, TRAIN_TRANSFORM if training else EVAL_TRANSFORM),
+        batch_size=batch_size,
+        shuffle=training,
+        num_workers=num_workers,
+        generator=torch.Generator().manual_seed(seed),
+    )

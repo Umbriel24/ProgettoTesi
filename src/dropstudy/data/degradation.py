@@ -1,115 +1,113 @@
+"""Degradazione controllata del training set: macro-drop e micro-drop.
+
+Entrambe le procedure rimuovono lo stesso numero di immagini a parità di percentuale
+e di insieme di partenza, ma in modo opposto: il macro-drop un po' da ogni classe,
+il micro-drop classi intere.
+"""
+
+from __future__ import annotations
+
+import math
 import random
-import config
-from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-class DatasetDropper:
-    def __init__(self, data_list: list, seed: int = config.SEED):
-        self.data_list = list(data_list)
-        self.seed = seed
-        # Razze (microclassi) rimosse INTERAMENTE dall'ultimo drop_micro.
-        # Serve per applicare lo stesso drop a validation/test (Opzione 1).
-        self.dropped_micro_ids = set()
+from dropstudy.config import ExperimentConfig
+from dropstudy.data.samples import Sample, group_by_class
 
 
-    # Rimuove una percentuale di campioni da macro
-    def drop_macro(self, target_macro: str, percentage: float) -> list:
+@dataclass(frozen=True)
+class Degradation:
+    kept: list[Sample]
+    removed: list[Sample]
+    # Solo le classi rimosse per intero: quella svuotata in parte resta nota al modello.
+    dropped_classes: frozenset[int] = frozenset()
 
-        if not (0.0 <= percentage <= 1.0):
-            raise ValueError("Errore, la percentuale non è compresa tra 0 e 1")
 
-        rng = random.Random(self.seed)
+def _partition(samples: Sequence[Sample], removed: set[Sample]) -> tuple[list, list]:
+    kept = [s for s in samples if s not in removed]
+    return kept, [s for s in samples if s in removed]
 
-        # separazione target cani e gatti
-        target_samples = [x for x in self.data_list if str(x[2]) == str(target_macro)]
-        other_samples = [x for x in self.data_list if str(x[2]) != str(target_macro)]
 
-        # Raggruppamento microclasse
-        micro_groups = defaultdict(list)
-        for sample in target_samples:
-            micro_groups[sample[1]].append(sample)
+def _check_fraction(fraction: float) -> None:
+    if not 0.0 <= fraction <= 1.0:
+        raise ValueError("La frazione da rimuovere deve essere tra 0 e 1")
 
-        kept_target_samples = []
 
-        # Applichiamo il drop su ogni microclasse
-        for micro_id, samples in micro_groups.items():
-            # Copiamo e mescoliamo localmente per riproducibilità
-            local_samples = list(samples)
-            rng.shuffle(local_samples)
+def macro_drop(samples: Sequence[Sample], fraction: float, seed: int) -> Degradation:
+    """Rimuove da ogni classe la stessa proporzione di campioni.
 
-            num_to_drop = round(len(local_samples) * percentage)
-            num_to_keep = max(0, len(local_samples) - num_to_drop)
+    I resti dell'arrotondamento vanno alle classi con la parte decimale maggiore,
+    così il totale rimosso è esattamente quello richiesto.
+    """
+    _check_fraction(fraction)
+    rng = random.Random(seed)
+    groups = group_by_class(samples)
 
-            kept_target_samples.extend(local_samples[:num_to_keep])
+    quotas = {fine: math.floor(len(group) * fraction) for fine, group in groups.items()}
+    leftover = round(len(samples) * fraction) - sum(quotas.values())
+    order = sorted(groups)
+    rng.shuffle(order)  # a parità di resto decide il seed
+    order.sort(key=lambda fine: len(groups[fine]) * fraction - quotas[fine], reverse=True)
+    for fine in order[:leftover]:
+        quotas[fine] += 1
 
-        return other_samples + kept_target_samples
+    removed = {s for fine in sorted(groups) for s in rng.sample(groups[fine], quotas[fine])}
+    return Degradation(*_partition(samples, removed))
 
-    def drop_micro(self, target_macro: str, percentage: float) -> list:
-            """
-            STRATEGIA B (Non Stratificata): Rimuove lo STESSO NUMERO ASSOLUTO di campioni
-            calcolato in drop_macro, ma eliminando interamente intere microclassi (razze).
-            """
 
-            if not (0.0 <= percentage <= 1.0):
-                raise ValueError("La percentuale deve essere compresa tra 0.0 e 1.0")
+def micro_drop(
+    samples: Sequence[Sample],
+    fraction: float,
+    seed: int,
+    *,
+    coarse: int | None = None,
+    first_class_id: int = 0,
+) -> Degradation:
+    """Rimuove classi intere, una alla volta, fino al numero di immagini richiesto.
 
-            rng = random.Random(self.seed)
+    L'ultima classe può essere svuotata solo in parte. Con `coarse` la selezione si
+    limita alle classi di quella categoria, e la frazione si calcola sulle sue immagini.
+    """
+    _check_fraction(fraction)
+    rng = random.Random(seed)
+    candidates = [s for s in samples if coarse is None or s.coarse == coarse]
+    groups = group_by_class(candidates)
 
-            # Reset delle razze eliminate per questa esecuzione
-            self.dropped_micro_ids = set()
+    # L'ordine di partenza è quello degli id originali come testo ("10" precede "2"):
+    # cambiarlo cambierebbe le classi estratte rispetto a quelle citate nella tesi.
+    order = sorted(groups, key=lambda fine: str(fine + first_class_id))
+    rng.shuffle(order)
 
-            target_samples = [x for x in self.data_list if str(x[2]) == str(target_macro)]
-            other_samples = [x for x in self.data_list if str(x[2]) != str(target_macro)]
+    budget = round(len(candidates) * fraction)
+    removed: set[Sample] = set()
+    dropped: set[int] = set()
+    for fine in order:
+        if budget <= 0:
+            break
+        group = groups[fine]
+        if len(group) <= budget:
+            removed.update(group)
+            dropped.add(fine)
+            budget -= len(group)
+        else:
+            removed.update(rng.sample(group, budget))
+            budget = 0
 
-            # Calcoliamo il "budget" esatto di campioni da rimuovere per un confronto equo
-            total_target_count = len(target_samples)
-            budget_to_remove = round(total_target_count * percentage)
+    return Degradation(*_partition(samples, removed), frozenset(dropped))
 
-            # Raggruppiamo i campioni per microclasse
-            micro_groups = defaultdict(list)
-            for sample in target_samples:
-                micro_groups[sample[1]].append(sample)
 
-            # Ordiniamo le chiavi per garantire che lo shuffle sia indipendente dal sistema operativo
-            sorted_micro_keys = sorted(list(micro_groups.keys()))
-            rng.shuffle(sorted_micro_keys)
-
-            kept_micro_samples = []
-            remaining_budget = budget_to_remove
-
-            # Eliminiamo intere classi fino a esaurimento del budget
-            for micro_key in sorted_micro_keys:
-                samples = list(micro_groups[micro_key])
-
-                if remaining_budget <= 0:
-                    # Budget esaurito: questa classe viene tenuta interamente
-                    kept_micro_samples.extend(samples)
-                elif len(samples) <= remaining_budget:
-                    # La classe è più piccola del budget rimasto: la eliminiamo TUTTA
-                    remaining_budget -= len(samples)
-                    # Razza eliminata del tutto: il modello non la vedrà mai in training.
-                    self.dropped_micro_ids.add(micro_key)
-                else:
-                    # La classe è più grande del budget: eliminiamo solo la quota rimanente
-                    rng.shuffle(samples)
-                    num_to_keep = len(samples) - remaining_budget
-                    kept_micro_samples.extend(samples[:num_to_keep])
-                    remaining_budget = 0 # Budget azzerato
-
-            return other_samples + kept_micro_samples
-
-    @staticmethod
-    def remove_micro_classes(data_list: list, micro_ids_to_remove, target_macro: str) -> list:
-        """
-        Rimuove da data_list tutti i campioni delle razze (microclassi) indicate,
-        limitandosi alla macroclasse target. Usato per applicare a validation/test
-        lo STESSO drop di razze applicato al training (Opzione 1: si valuta solo
-        sulle razze che il modello conosce ancora).
-        """
-        if not micro_ids_to_remove:
-            return list(data_list)
-
-        ids = set(micro_ids_to_remove)
-        return [
-            x for x in data_list
-            if not (str(x[2]) == str(target_macro) and x[1] in ids)
-        ]
+def degrade(samples: Sequence[Sample], config: ExperimentConfig) -> Degradation:
+    """Applica la degradazione prevista da `config`."""
+    fraction = config.drop_percentage / 100
+    if config.drop_type == "macro":
+        return macro_drop(samples, fraction, config.seed)
+    if config.drop_type == "micro":
+        return micro_drop(
+            samples,
+            fraction,
+            config.seed,
+            coarse=config.spec.micro_drop_coarse,
+            first_class_id=config.spec.first_class_id,
+        )
+    return Degradation(list(samples), [])

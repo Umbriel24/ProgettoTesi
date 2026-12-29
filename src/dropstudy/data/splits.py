@@ -1,34 +1,61 @@
+"""Dalla configurazione di una run ai suoi dati: unico punto usato da tutte le fasi."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
 from sklearn.model_selection import train_test_split
 
-import config
+from dropstudy.config import TEST_RATIO, VAL_RATIO, ExperimentConfig
+from dropstudy.data import cifar100, oxford_pet
+from dropstudy.data.degradation import degrade
+from dropstudy.data.samples import Sample
 
 
-def split_parsed_data(parsed_data, train_ratio = 0.7, val_ratio = 0.15, test_ratio = 0.15, seed = config.SEED):
-    if abs((train_ratio + val_ratio + test_ratio) - 1.0) >= 0.01:
-        raise Exception("La somma dei valori di train, val e test non è 1.0.")
+@dataclass(frozen=True)
+class ExperimentData:
+    train: list[Sample]  # già degradato
+    removed: list[Sample]  # campioni tolti dal training
+    val: list[Sample]  # sempre integro
+    test: list[Sample]  # sempre integro
+    dropped_classes: frozenset[int]
+    class_names: list[str]
 
-#Isoliamo prima il 70% e 30%, successivamente isoliamo il 30% in due 15%
 
-    # Estrazione label di stratificazione micro-categoria, ovvero le razze. Indice 1
-    # List comprehension prestazione O(N)
-    labels_micro = [tupla[1] for tupla in parsed_data]
-
-    # Split 1: Isoliamo il 70% e 30%
-    test_val_ratio = val_ratio + test_ratio # 30%
-    train_data, temp_data, _, temp_label = train_test_split(
-        parsed_data,
-        labels_micro,
-        test_size=test_val_ratio,
-        stratify=labels_micro,
-        random_state=seed
+def stratified_split(
+    samples: Sequence[Sample], seed: int
+) -> tuple[list[Sample], list[Sample], list[Sample]]:
+    """Divide in training, validazione e test (70/15/15) mantenendo le proporzioni tra classi."""
+    train, held_out = train_test_split(
+        samples,
+        test_size=VAL_RATIO + TEST_RATIO,
+        stratify=[s.fine for s in samples],
+        random_state=seed,
     )
-
-    # Split 2: Isoliamo il 30% in due 15%
-    val_data, test_data = train_test_split(
-        temp_data,
-        test_size = 0.5,
-        stratify=temp_label,
-        random_state=seed
+    val, test = train_test_split(
+        held_out,
+        test_size=TEST_RATIO / (VAL_RATIO + TEST_RATIO),
+        stratify=[s.fine for s in held_out],
+        random_state=seed,
     )
+    return train, val, test
 
-    return train_data, val_data, test_data
+
+def load_experiment_data(config: ExperimentConfig, data_dir: Path) -> ExperimentData:
+    if config.dataset == "pets":
+        samples, names = oxford_pet.load(data_dir)
+    else:
+        samples, names = cifar100.load(data_dir, config.seed)
+
+    train, val, test = stratified_split(samples, config.seed)
+    degradation = degrade(train, config)
+    return ExperimentData(
+        train=degradation.kept,
+        removed=degradation.removed,
+        val=val,
+        test=test,
+        dropped_classes=degradation.dropped_classes,
+        class_names=names,
+    )
