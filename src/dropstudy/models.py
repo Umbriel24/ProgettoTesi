@@ -1,43 +1,51 @@
-import torch.nn as nn
-import torchvision.models as models
+"""Rete multi-task: un backbone condiviso e due head lineari (fine e coarse)."""
+
+from __future__ import annotations
+
+import torch
+from torch import nn
+from torchvision.models import get_model
+
+from dropstudy.config import DatasetSpec
+
+# Attributo che contiene il classificatore ImageNet, da sostituire con le due head.
+_CLASSIFIER_ATTRIBUTE = {
+    "resnet18": "fc",
+    "resnet50": "fc",
+    "densenet121": "classifier",
+    "efficientnet_b0": "classifier",
+}
 
 
-class ModelsCreator(nn.Module):
-    def __init__(self, backbone_name: str, pretrained: bool=True, num_micro_classes: int=37, num_macro_classes: int=2):
+class MultiTaskNet(nn.Module):
+    """Le head hanno sempre un'uscita per ogni classe del dataset, anche se rimossa.
+
+    Così il modello resta valutabile sul test set completo.
+    """
+
+    def __init__(
+        self, backbone: str, num_fine: int, num_coarse: int, *, pretrained: bool = True
+    ) -> None:
         super().__init__()
-        self.backbone_name = backbone_name
+        attribute = _CLASSIFIER_ATTRIBUTE[backbone]
+        self.backbone = get_model(backbone, weights="DEFAULT" if pretrained else None)
+        classifier = getattr(self.backbone, attribute)
+        # EfficientNet ha Sequential(Dropout, Linear), gli altri un singolo Linear.
+        linear = classifier[-1] if isinstance(classifier, nn.Sequential) else classifier
+        setattr(self.backbone, attribute, nn.Identity())
 
-        if backbone_name == "resnet18":
-            weights = models.ResNet18_Weights.DEFAULT if pretrained else None
-            self.backbone = models.resnet18(weights=weights)
-            _num_features = self.backbone.fc.in_features
-            setattr(self.backbone, 'fc', nn.Identity())
+        self.embedding_dim: int = linear.in_features
+        self.fine_head = nn.Linear(self.embedding_dim, num_fine)
+        self.coarse_head = nn.Linear(self.embedding_dim, num_coarse)
 
-        elif backbone_name == "resnet50":
-            weights = models.ResNet50_Weights.DEFAULT if pretrained else None
-            self.backbone = models.resnet50(weights=weights)
-            _num_features = self.backbone.fc.in_features
-            setattr(self.backbone, 'fc', nn.Identity())
+    def embed(self, images: torch.Tensor) -> torch.Tensor:
+        """Feature dopo il global average pooling, prima delle head."""
+        return self.backbone(images)
 
-        elif backbone_name == "densenet":
-            weights = models.DenseNet161_Weights.DEFAULT if pretrained else None
-            self.backbone = models.densenet161(weights=weights)
-            _num_features = self.backbone.classifier.in_features
-            setattr(self.backbone, 'classifier', nn.Identity())
+    def forward(self, images: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        embeddings = self.embed(images)
+        return self.fine_head(embeddings), self.coarse_head(embeddings)
 
-        elif backbone_name == "efficientnet":
-            weights = models.EfficientNet_B0_Weights.DEFAULT if pretrained else None
-            self.backbone = models.efficientnet_b0(weights=weights)
-            _num_features = self.backbone.classifier[1].in_features
-            setattr(self.backbone, 'classifier', nn.Identity())
 
-        else:
-            raise ValueError(f"Backbone '{backbone_name}' non supportato. Impossibile creare una rete senza un nome valido")
-
-        # 2 Heads (Teste con nodi fissati a 37 e 2 dai parametri default)
-        self.micro_head = nn.Linear(_num_features, num_micro_classes)
-        self.macro_head = nn.Linear(_num_features, num_macro_classes)
-
-    def forward(self, x):
-        feature = self.backbone(x)
-        return self.micro_head(feature), self.macro_head(feature)
+def build_model(backbone: str, spec: DatasetSpec, *, pretrained: bool) -> MultiTaskNet:
+    return MultiTaskNet(backbone, spec.num_fine, spec.num_coarse, pretrained=pretrained)

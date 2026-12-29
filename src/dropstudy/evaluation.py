@@ -1,195 +1,83 @@
-import csv
-import os
-import random
+"""Metriche sul task fine, distinguendo classi note e classi rimosse dal training."""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from dataclasses import dataclass
+
+import numpy as np
 import torch
+from sklearn.metrics import precision_recall_fscore_support
+from torch.utils.data import DataLoader
 
-import config
-
-from torch.utils.data.dataloader import DataLoader
-
-from modelscreator import ModelsCreator
-from DatasetLibrary.dataset_pytorch import PetDataset
-from DatasetLibrary.dataset_parser import parse_annotation_file
-from DatasetLibrary.dataset_splitter import split_parsed_data
-from DatasetLibrary.dataset_dropper import DatasetDropper
-from sklearn.metrics import classification_report
+from dropstudy.models import MultiTaskNet
 
 
-def TestModello(model_path, seed=0):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Uso del device: {device}")
+@dataclass(frozen=True)
+class ClassMetrics:
+    fine: int
+    seen_in_training: bool
+    precision: float
+    recall: float
+    f1: float
+    support: int
 
-    _filename = os.path.basename(str(model_path))
-    _stem = _filename.replace(".pth", "").replace(".pt", "")
-    _parts = _stem.split("_")
 
-    _name = _parts[1]
-    percentage_drop = 0
-    typeofdrop = "macro"
-    try:
-        percentage_drop = int(_parts[2].replace("percentage", ""))
-        typeofdrop = _parts[3]
-    except (IndexError, ValueError):
-        print("Nome modello senza info di drop: valuto sul test set completo.")
+@dataclass(frozen=True)
+class Metrics:
+    accuracy: float  # su tutto il test set
+    accuracy_known: float  # sui soli campioni di classi note
+    accuracy_unseen: float  # sui soli campioni di classi rimosse (nan se non ce ne sono)
+    precision_known: float
+    f1_global: float
+    f1_known: float
+    f1_unseen: float
+    per_class: list[ClassMetrics]
 
-    _seed = int(random.randrange(0, 10000))
-    if seed != 0:
-        _seed = seed
 
-    # 1. PARSING
-    print("1. PARSING: \n")
-    try:
-        parsed_data = parse_annotation_file()
-        print(f"PARSING COMPLETATO. Estratti {len(parsed_data)} campioni")
-    except Exception as e:
-        print(f" Errore durante il parsing: {e}")
-        return
-
-    # 2. SPLITTING
-    print("\n SPLITTING IN CORSO...")
-    try:
-        train_subset, val_subset, test_subset = split_parsed_data(
-            parsed_data=parsed_data,
-            train_ratio=config.TRAIN_RATIO,
-            val_ratio=config.VAL_RATIO,
-            test_ratio=config.TEST_RATIO,
-            seed=_seed
-        )
-    except Exception as e:
-        print(f"Errore durante lo splitting: {e}")
-        return
-
-    # Usiamo il dropper SOLO per scoprire quali razze NON sono state viste in training
-    dropped_breeds = set()
-    if typeofdrop == "micro" and percentage_drop > 0:
-        target_macro_class = '2'
-        dropper = DatasetDropper(train_subset, seed=_seed)
-        dropper.drop_micro(target_macro=target_macro_class, percentage=percentage_drop / 100)
-        dropped_breeds = dropper.dropped_micro_ids
-        print(f"Razze ignote al modello ({len(dropped_breeds)}): {sorted(dropped_breeds)}")
-
-    # ATTENZIONE: IL TEST SET NON VIENE TOCCATO! Resta al 100% per valutare l'Open World
-    print(f"Campioni TEST (Mondo Reale intatto): {len(test_subset)}")
-
-    NUM_MICRO = 37
-    NUM_MACRO = 2
-
-    # Inizializzazione Modello con 37 classi fisse
-    model = ModelsCreator(backbone_name=_name, num_micro_classes=NUM_MICRO, num_macro_classes=NUM_MACRO,
-                          pretrained=False).to(device)
-    state_dict = torch.load(model_path, map_location=device)
-    model.load_state_dict(state_dict=state_dict)
+@torch.no_grad()
+def predict(
+    model: MultiTaskNet, loader: DataLoader, device: torch.device
+) -> tuple[np.ndarray, np.ndarray]:
     model.eval()
-    print("Modello caricato. Pronto per l'utilizzo")
+    targets, predictions = [], []
+    for images, fine, _ in loader:
+        fine_logits, _ = model(images.to(device))
+        predictions.append(fine_logits.argmax(dim=1).cpu())
+        targets.append(fine)
+    return torch.cat(targets).numpy(), torch.cat(predictions).numpy()
 
-    # 3. CREAZIONE DATASET (Senza mapping dinamico)
-    print("Creazione dataset per pytorch")
-    _ = PetDataset(data_list=train_subset, transform=config.TRAIN_TRANSFORMS)
-    _ = PetDataset(data_list=val_subset, transform=config.VAL_TEST_TRANSFORMS)
-    test_dataset = PetDataset(data_list=test_subset, transform=config.VAL_TEST_TRANSFORMS)
 
-    # 4. DATALOADER
-    print("Configurazione dataLoader")
-    num_worker = 0
+def _mean(values: np.ndarray) -> float:
+    return float(values.mean()) if values.size else float("nan")
 
-    test_loader = DataLoader(
-        test_dataset,
-        batch_size=config.BATCH_SIZE,
-        shuffle=False,
-        num_workers=num_worker,
-        pin_memory=False
+
+def compute_metrics(
+    targets: np.ndarray, predictions: np.ndarray, num_classes: int, dropped: Collection[int]
+) -> Metrics:
+    # Le etichette esplicite tengono nel conto anche le classi mai predette (F1 = 0).
+    precision, recall, f1, support = precision_recall_fscore_support(
+        targets, predictions, labels=range(num_classes), zero_division=0.0
     )
-
-    all_preds_micro = []
-    all_targets_micro = []
-
-    with torch.no_grad():
-        for batch in test_loader:
-            images = batch["image"].to(device)
-            targets_micro = batch["micro_label"].to(device)
-
-            outputs_micro, outputs_macro = model(images)
-            _, preds_micro = torch.max(outputs_micro, dim=1)
-
-            all_preds_micro.extend(preds_micro.cpu().numpy())
-            all_targets_micro.extend(targets_micro.cpu().numpy())
-
-    print("\n--- VERIFICA sklearn ---")
-
-    # Forziamo le labels da 0 a 36 per assicurarci che Sklearn non ometta le razze mai predette
-    active_labels = list(range(NUM_MICRO))
-    report = classification_report(all_targets_micro, all_preds_micro, labels=active_labels, output_dict=True,
-                                   zero_division=0.0)
-
-    # Calcolo della Metrica di Specializzazione: F1-Score solo sulle classi NOTE
-    known_f1_scores = []
-    for c in range(NUM_MICRO):
-        original_class_id = str(c + 1)  # Nel dataset originale le label partivano da 1
-        if original_class_id not in dropped_breeds:
-            known_f1_scores.append(report[str(c)]['f1-score'])
-
-    known_macro_f1 = sum(known_f1_scores) / len(known_f1_scores) if known_f1_scores else 0.0
-    print(f"Macro F1-Score GLOBALE (Open World): {report['macro avg']['f1-score']:.4f}")
-    print(f"Macro F1-Score CLASSI NOTE (Specializzazione): {known_macro_f1:.4f}")
-
-    # Creiamo un dizionario per mappare l'ID della classe (0-36) al nome reale della razza
-    idx_to_breed = {}
-    for img_path, micro_lbl, _ in parsed_data:
-        filename = os.path.basename(str(img_path))
-        breed_name = filename.rsplit('_', 1)[0]
-        idx_str = str(int(micro_lbl) - 1)
-        idx_to_breed[idx_str] = breed_name
-
-    # --- 1. SCRITTURA REPORT CLASSI (Razza per Razza) ---
-    csv_classi = config.PERSISTANCE_PATH / f"report_{_name}_classi.csv"
-    file_exists_classi = csv_classi.exists()
-
-    with open(csv_classi, "a", newline="") as csvfile:
-        fieldnames = ['drop_type', 'drop_percentage', 'seed', 'Razza', 'Vista_In_Train', 'Precision', 'Recall',
-                      'F1-score', 'Support']
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-
-        if not file_exists_classi:
-            writer.writeheader()
-
-        for classe_idx, metrics in report.items():
-            if classe_idx in ['accuracy', 'macro avg', 'weighted avg']:
-                continue
-            if isinstance(metrics, dict):
-                nome_razza = idx_to_breed.get(classe_idx, f"Classe_{classe_idx}")
-                original_class_id = str(int(classe_idx) + 1)
-                vista = "No" if original_class_id in dropped_breeds else "Si"
-
-                writer.writerow({
-                    'drop_type': typeofdrop,
-                    'drop_percentage': percentage_drop,
-                    'seed': _seed,
-                    'Razza': nome_razza,
-                    'Vista_In_Train': vista,
-                    'Precision': f"{metrics['precision']:.4f}",
-                    'Recall': f"{metrics['recall']:.4f}",
-                    'F1-score': f"{metrics['f1-score']:.4f}",
-                    'Support': metrics['support']
-                })
-
-    # --- 2. SCRITTURA REPORT GLOBALE (Metriche Totali) ---
-    csv_globali = config.PERSISTANCE_PATH / f"report_{_name}_globali.csv"
-    file_exists_glob = csv_globali.exists()
-
-    with open(csv_globali, "a", newline="") as csvfile:
-        fieldnames_glob = ['drop_type', 'drop_percentage', 'seed', 'Accuracy', 'Macro_F1_Globale', 'Macro_F1_Note']
-        writer_glob = csv.DictWriter(csvfile, fieldnames=fieldnames_glob)
-
-        if not file_exists_glob:
-            writer_glob.writeheader()
-
-        writer_glob.writerow({
-            'drop_type': typeofdrop,
-            'drop_percentage': percentage_drop,
-            'seed': _seed,
-            'Accuracy': f"{report.get('accuracy', 0.0):.4f}",
-            'Macro_F1_Globale': f"{report['macro avg']['f1-score']:.4f}",
-            'Macro_F1_Note': f"{known_macro_f1:.4f}"
-        })
-
-    print(f"Report salvato per {_name} (drop: {percentage_drop}%, tipo: {typeofdrop}, seed: {_seed})")
+    unseen = np.isin(np.arange(num_classes), list(dropped))
+    correct, from_unseen = targets == predictions, unseen[targets]
+    return Metrics(
+        accuracy=_mean(correct),
+        accuracy_known=_mean(correct[~from_unseen]),
+        accuracy_unseen=_mean(correct[from_unseen]),
+        precision_known=_mean(precision[~unseen]),
+        f1_global=_mean(f1),
+        f1_known=_mean(f1[~unseen]),
+        f1_unseen=_mean(f1[unseen]),
+        per_class=[
+            ClassMetrics(
+                c,
+                not unseen[c],
+                float(precision[c]),
+                float(recall[c]),
+                float(f1[c]),
+                int(support[c]),
+            )
+            for c in range(num_classes)
+        ],
+    )
