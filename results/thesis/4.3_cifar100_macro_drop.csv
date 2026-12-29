@@ -1,0 +1,7 @@
+model,drop_percentage,accuracy,macro_precision,macro_f1
+EfficientNet,0,0.723,0.738,0.723
+EfficientNet,20,0.714,0.728,0.714
+EfficientNet,40,0.712,0.725,0.711
+ResNet50,0,0.659,0.689,0.659
+ResNet50,20,0.655,0.680,0.657
+ResNet50,40,0.672,0.694,0.670

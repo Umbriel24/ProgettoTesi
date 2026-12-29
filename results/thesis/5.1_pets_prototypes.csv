@@ -1,0 +1,13 @@
+model,drop_percentage,accuracy_known_pct_mean,accuracy_known_pct_std,accuracy_unseen_pct_mean,accuracy_unseen_pct_std,dropped_classes
+EfficientNet,5,79.93,1.27,48.44,6.43,1
+EfficientNet,20,76.37,1.09,43.67,4.43,4
+EfficientNet,40,73.15,1.45,53.37,4.08,9
+DenseNet,5,68.66,1.35,40.67,8.32,1
+DenseNet,20,67.79,1.37,42.97,5.40,4
+DenseNet,40,67.69,1.26,48.60,3.24,9
+ResNet50,5,68.11,1.55,36.67,10.78,1
+ResNet50,20,67.63,1.33,44.28,5.12,4
+ResNet50,40,63.78,1.59,41.38,2.60,9
+ResNet18,5,69.18,1.14,49.67,9.12,1
+ResNet18,20,63.32,1.22,35.53,4.21,4
+ResNet18,40,61.15,1.57,38.85,4.40,9

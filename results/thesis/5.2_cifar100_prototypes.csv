@@ -1,0 +1,7 @@
+model,drop_percentage,macro_f1_known_pct,macro_f1_unseen_pct
+EfficientNet,5,68.35,66.84
+EfficientNet,20,65.17,61.80
+EfficientNet,40,59.60,51.04
+ResNet50,5,60.32,57.33
+ResNet50,20,57.04,50.65
+ResNet50,40,54.32,42.82
