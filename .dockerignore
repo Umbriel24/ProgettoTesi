@@ -1,0 +1,8 @@
+# Nell'immagine entra solo ciò che serve a installare e provare il pacchetto.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src
+!tests
+**/__pycache__

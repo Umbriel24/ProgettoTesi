@@ -1,0 +1,10 @@
+# GPU NVIDIA: docker compose -f compose.yaml -f compose.gpu.yaml run --rm dropstudy ...
+# Richiede il NVIDIA Container Toolkit.
+services:
+  dropstudy:
+    build:
+      args:
+        # Su Linux x86-64 i pacchetti PyPI di PyTorch includono CUDA.
+        TORCH_INDEX: https://pypi.org/simple
+    image: dropstudy:gpu
+    gpus: all

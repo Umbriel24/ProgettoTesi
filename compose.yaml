@@ -1,0 +1,20 @@
+services:
+  dropstudy:
+    build:
+      context: .
+      target: runtime
+    image: dropstudy
+    # Su Linux i file in data/ e outputs/ restano del tuo utente.
+    user: "${UID:-1000}:${GID:-1000}"
+    # I processi che caricano le immagini usano la memoria condivisa: 64 MB non bastano.
+    shm_size: 2gb
+    volumes:
+      - ./data:/work/data
+      - ./outputs:/work/outputs
+
+  test:
+    build:
+      context: .
+      target: test
+    image: dropstudy-test
+    profiles: [test]

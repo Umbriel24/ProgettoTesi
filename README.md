@@ -97,6 +97,8 @@ sono discussi nel capitolo 6 della tesi.
 
 ## Provarlo
 
+### Con Python
+
 Serve Python 3.11 o successivo. Se hai una GPU, installa prima la
 [versione di PyTorch giusta](https://pytorch.org/get-started/locally/) per la tua scheda.
 
@@ -120,6 +122,35 @@ Senza opzioni, `train` esegue tutta la griglia della tesi: 136 addestramenti per
 grafici finiscono in `outputs/`.
 
 I test si lanciano con `pytest` e non hanno bisogno di scaricare nulla.
+
+### Con Docker
+
+Se preferisci non installare nulla, c'è un'immagine già configurata. Per controllare che funzioni
+bastano i test, che non scaricano i dataset:
+
+```bash
+docker compose run --rm test
+```
+
+I comandi sono gli stessi di prima, preceduti da `docker compose run --rm dropstudy`:
+
+```bash
+mkdir -p data outputs
+docker compose run --rm dropstudy download --dataset pets
+docker compose run --rm dropstudy train    --dataset pets --backbones resnet18 --drop-types micro --percentages 0 20 --seeds 777 --epochs 1
+docker compose run --rm dropstudy evaluate --dataset pets
+```
+
+Dataset e risultati restano nelle cartelle `data/` e `outputs/`, fuori dal container; servono circa
+2 GB liberi per i dati e 1,5 GB per l'immagine. L'esempio si ferma a un'epoca perché l'immagine usa la
+CPU: basta per vedere il percorso completo, non per ottenere risultati confrontabili con la tesi. Per
+l'intera griglia serve una GPU. Con una NVIDIA e il
+[Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+installato, aggiungi il secondo file di configurazione:
+
+```bash
+docker compose -f compose.yaml -f compose.gpu.yaml run --rm dropstudy train --dataset pets
+```
 
 ## Dove trovare le cose
 
